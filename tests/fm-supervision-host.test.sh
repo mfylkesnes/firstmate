@@ -626,7 +626,7 @@ test_attended_wake_with_an_unreadable_mirror_reaches_main() {
 }
 
 test_away_wake_is_handled_on_the_engine_and_never_reaches_main() {
-  local home lock_pid session first second pid watcher
+  local home lock_pid session first second pid watcher prompt_file
   home=$(make_home away-handled away)
   echo hold-lease > "$home/stub-mode"
   # Dialog in the mirror that an away wake must neither carry nor mark read.
@@ -646,6 +646,10 @@ test_away_wake_is_handled_on_the_engine_and_never_reaches_main() {
   assert_re '^arg=dontAsk$' "$first" "the engine must never prompt"
   assert_re '^arg=sonnet$' "$first" "the engine must default to its default model"
   assert_re '^arg=--session-id$' "$first" "the first turn must open a new conversation"
+  prompt_file=$(sed -n '/^arg=--system-prompt-file$/{n;s/^arg=//p;}' "$first")
+  [ -s "$prompt_file" ] || fail "the engine was not handed a system prompt file"
+  assert_grep 'After an ack, send or other state-changing command, read back the resulting state to show it took effect; silent output is not success.' \
+    "$prompt_file" "the engine's system prompt must require a read-back after state-changing commands"
   assert_re '^POSTURE: AWAY\.' "$first" "the wake must carry the away tail"
   assert_grep 'keep the export worker on low effort' "$home/state/.host-mirror.jsonl" "fixture: the captain's dialog was not mirrored"
   assert_no_re 'MAIN DIALOG MIRROR|low effort' "$first" "an away wake must carry no dialog mirror"
