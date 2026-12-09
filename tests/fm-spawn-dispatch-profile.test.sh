@@ -2004,6 +2004,9 @@ write_fake_codex_readback() {  # <fakebin>
 #!/usr/bin/env bash
 [ -z "${FM_FAKE_CODEX_LOG:-}" ] || printf 'home=%s cwd=%s args=%s\n' "${CODEX_HOME:-}" "$PWD" "$*" >> "$FM_FAKE_CODEX_LOG"
 case "${1:-} ${2:-}" in
+'login status')
+  [ -f "${CODEX_HOME:-$HOME/.codex}/auth.json" ]
+  ;;
 'mcp list')
   [ "${FM_FAKE_CODEX_MCP_STATUS:-0}" -eq 0 ] || exit "$FM_FAKE_CODEX_MCP_STATUS"
   printf '%s\n' "${FM_FAKE_CODEX_MCP_JSON:-[]}"
@@ -2120,6 +2123,34 @@ EOF
   assert_contains "$out" "create config/codex-worker-home" "the refusal must name the worker home remedy"
   [ ! -s "$LAUNCH_LOG" ] || fail "codex launched without a worker home despite the list"
   pass "codex refuses a worker home it cannot prove free of connectors, plugins, and MCP servers"
+}
+
+# A declared Codex account and the worker home both select CODEX_HOME, so a
+# launch with both refuses; the account alone still launches on its home.
+test_codex_worker_home_and_declared_account_refuse_together() {
+  local rec id out status acct
+  id=codex-home-account-z9p
+  rec=$(make_spawn_case codex-home-account codex "$id")
+  read_case_record "$rec"
+  write_fake_codex_readback "$FAKEBIN_DIR"
+  acct="$CASE_DIR/codex-acct"
+  mkdir -p "$acct"
+  printf '{}\n' > "$acct/auth.json"
+  printf '%s\n' "$acct" > "$HOME_DIR/config/codex-accounts"
+  write_codex_worker_home "$HOME_DIR" 'model = "gpt-5"'
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --account "$acct")
+  status=$?
+  expect_code 1 "$status" "a codex launch with a declared account and a worker home must refuse"$'\n'"$out"
+  assert_contains "$out" "config/codex-accounts and config/codex-worker-home both select the Codex home" \
+    "the refusal must name both settings"
+  [ ! -s "$LAUNCH_LOG" ] || fail "codex launched with both a declared account and a worker home"
+  [ ! -e "$HOME_DIR/state/$id.meta" ] || fail "the refusal still wrote a task record"
+
+  mv "$HOME_DIR/config/codex-worker-home" "$CASE_DIR/parked-worker-home"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --account "$acct")
+  expect_code 0 "$?" "a codex launch with only a declared account should succeed"$'\n'"$out"
+  assert_contains "$(cat "$LAUNCH_LOG")" "CODEX_HOME='$acct'" "the launch must run on the declared account's home"
+  pass "a declared Codex account and the Codex worker home refuse together and each still works alone"
 }
 
 test_pi_exclude_tools_malformed_entry_refuses_before_endpoint() {
@@ -3221,6 +3252,7 @@ test_pi_exclude_tools_absent_and_empty_lists
 test_exclude_tools_non_pi_runtime_refuses_non_empty_list
 test_codex_worker_home_lets_codex_honor_exclusions
 test_codex_worker_home_refuses_what_it_cannot_prove
+test_codex_worker_home_and_declared_account_refuse_together
 test_pi_exclude_tools_malformed_entry_refuses_before_endpoint
 test_pi_exclude_tools_read_failure_refuses_before_launch
 test_pi_exclude_tools_do_not_leak_across_homes_or_to_secondmates
