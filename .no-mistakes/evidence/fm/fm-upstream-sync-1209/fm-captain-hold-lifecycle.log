@@ -1,0 +1,4 @@
+ok - answer intake and resolution records stay unchanged without the dedicated opt-in
+ok - marked hold reasons round-trip through public reads, fleet, startup, and return without changing other fields
+ok - report-only unresolved captain call is reproduced and completion refuses before loss
+Terminated: 15             PATH="$home/fakebin:$PATH" REAL_TASKS_AXI="$TASKS_AXI_BIN" FM_HOME="$home" FM_STATE_OVERRIDE="$home/state" FM_DATA_OVERRIDE="$home/data" FM_CONFIG_OVERRIDE="$home/config" "$ROOT/bin/fm-captain-hold.sh" "$@"
