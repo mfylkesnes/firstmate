@@ -1297,7 +1297,7 @@ test_scout_lavish_line_follows_presentation_floor() {
   done <<'ROWS'
 lavish-axi at the board compatibility floor^0.1.77^hosting
 lavish-axi below the reply feature floor^0.1.79^hosting
-lavish-axi at the reply feature floor^0.1.80^hosting
+lavish-axi at the reply feature floor^0.1.100^hosting
 lavish-axi above the reply feature floor^0.2.0^hosting
 lavish-axi below the board compatibility floor^0.1.76^text
 absent lavish-axi^absent^text

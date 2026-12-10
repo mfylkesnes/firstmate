@@ -58,11 +58,11 @@ make_fake_toolchain() {
   local dir=$1 fakebin
   fakebin=$(fm_fakebin "$dir")
   fm_fake_exit0 "$fakebin" tmux node chrome-devtools-axi
-  fm_fake_version_tool "$fakebin" lavish-axi FM_FAKE_LAVISH_AXI_VERSION 0.1.80
+  fm_fake_version_tool "$fakebin" lavish-axi FM_FAKE_LAVISH_AXI_VERSION 0.1.100
   cat > "$fakebin/gh-axi" <<'SH'
 #!/usr/bin/env bash
 if [ "${1:-}" = --version ]; then
-  printf '%s\n' "${FM_FAKE_GH_AXI_VERSION:-0.1.29}"
+  printf '%s\n' "${FM_FAKE_GH_AXI_VERSION:-0.1.53}"
   exit 0
 fi
 exit 0
@@ -669,16 +669,17 @@ test_gh_axi_min_version() {
       missing)
         [ "$out" = "$missing" ] || fail "$label: expected '$missing', got: $out" ;;
       outdated)
-        expect="OUTDATED: gh-axi (installed: $installed; requires 0.1.29; upgrade: gh-axi update)"
+        expect="OUTDATED: gh-axi (installed: $installed; requires 0.1.53; upgrade: gh-axi update)"
         [ "$out" = "$expect" ] || fail "$label: expected '$expect', got: $out" ;;
     esac
   done <<'ROWS'
-minimum gh-axi version is accepted^0.1.29^empty^
-newer gh-axi patch is accepted^0.1.30^empty^
+minimum gh-axi version is accepted^0.1.53^empty^
+newer gh-axi patch is accepted^0.1.54^empty^
 newer gh-axi minor is accepted^0.2.0^empty^
 newer gh-axi major is accepted^1.0.0^empty^
 absent gh-axi reports a missing tool^absent^missing^
-older gh-axi patch reports an upgrade^0.1.19^outdated^0.1.19
+older gh-axi patch reports an upgrade^0.1.52^outdated^0.1.52
+much older gh-axi patch reports an upgrade^0.1.19^outdated^0.1.19
 much older gh-axi minor reports an upgrade^0.0.9^outdated^0.0.9
 unparseable gh-axi version reports an upgrade^gh-axi development build^outdated^unparseable
 ROWS
@@ -688,7 +689,7 @@ ROWS
 test_lavish_axi_min_version() {
   local label version mode case_dir fakebin base out unavailable upgrade n
   unavailable='PRESENTATION_UNAVAILABLE: lavish-axi (requires >=0.1.77; install: npm install -g lavish-axi && lavish-axi setup hooks) - nonvisual work may proceed with plain-text decisions and reports; install or upgrade before using Lavish'
-  upgrade='BOOTSTRAP_INFO: lavish-axi >=0.1.80 enables confirmed board replies; this older compatible version retains the legacy reply path, but upgrade to prevent handing back a board before its reply is accepted'
+  upgrade='BOOTSTRAP_INFO: lavish-axi >=0.1.100 enables confirmed board replies; this older compatible version retains the legacy reply path, but upgrade to prevent handing back a board before its reply is accepted'
   n=0
   while IFS='^' read -r label version mode; do
     [ -n "$label" ] || continue
@@ -716,10 +717,11 @@ test_lavish_axi_min_version() {
     esac
   done <<'ROWS'
 absent lavish-axi permits text fallback^absent^unavailable
-lavish-axi reply feature floor is accepted^0.1.80^empty
+lavish-axi reply feature floor is accepted^0.1.100^empty
+patch just below the reply floor recommends upgrade^0.1.99^upgrade
 older compatible lavish-axi retains boards and recommends upgrade^0.1.79^upgrade
 minimum legacy board version is accepted with upgrade advice^0.1.77^upgrade
-newer lavish-axi patch is accepted^0.1.81^empty
+newer lavish-axi patch is accepted^0.1.101^empty
 newer lavish-axi minor is accepted^0.2.0^empty
 newer lavish-axi major is accepted^1.0.0^empty
 the patch just below the board compatibility floor permits text fallback^0.1.76^unavailable

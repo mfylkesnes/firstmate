@@ -219,6 +219,11 @@ Exercise the agy startup gate.
 
 ## Firstmate spec
 Launch agy on Orca.
+
+Outcome: the behavior under test holds.
+Rawest source: the fixture brief.
+Expert method: the real spawn path.
+Outside check: the spawn result.
 EOF
     fb=$(make_orca_fakebin "$case_dir")
     printf '#!/bin/sh\nexit 0\n' > "$fb/agy"
