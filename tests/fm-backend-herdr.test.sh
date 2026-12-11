@@ -4236,12 +4236,30 @@ test_capture_caps_recent_read_to_viewport_rows() {
   pass "fm_backend_herdr_capture: caps a recent read to the pane viewport rows"
 }
 
+test_capture_small_bound_reads_full_viewport_then_trims() {
+  local dir log resp fb out
+  # Herdr 0.7.4 answers a recent read below the viewport height with the
+  # bottom screen rows, dropping content above them, so a bound smaller than
+  # the viewport must still request the whole viewport and trim locally.
+  dir="$TMP_ROOT/capture-small-bound"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
+  printf '{"result":{"pane":{"scroll":{"viewport_rows":40}}}}\n' > "$resp/1.out"
+  printf 'row one\nrow two\nrow three\nrow four\n' > "$resp/2.out"
+  fb=$(make_herdr_fakebin "$dir")
+  out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" \
+    bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_capture default:w1:p2 3' "$ROOT" )
+  [ "$out" = $'row two\nrow three\nrow four' ] || fail "capture did not trim a full-viewport read to the caller's bound, got '$out'"
+  assert_contains "$(cat "$log")" "HERDR_SESSION=default"$'\x1f''pane'$'\x1f''read'$'\x1f''w1:p2'$'\x1f''--source'$'\x1f''recent'$'\x1f''--lines'$'\x1f''40' \
+    "capture did not request the full viewport for a bound below it"
+  assert_not_contains "$(cat "$log")" $'\x1f''--lines'$'\x1f''3' \
+    "capture must never ask herdr for fewer rows than the viewport"
+  pass "fm_backend_herdr_capture: a bound below the viewport still reads the whole viewport and trims locally"
+}
+
 test_capture_falls_back_to_visible_after_empty_small_recent_read() {
   local dir log resp fb out
   # Verified herdr v0.7.1 bug (herdr-verification-p2.md): a bounded small
-  # recent read could return EMPTY instead of the last N lines. The adapter now
-  # keeps the passive bound but falls back to visible when that old release
-  # shape appears.
+  # recent read could return EMPTY instead of the last N lines. The adapter
+  # falls back to visible whenever the recent read comes back empty.
   dir="$TMP_ROOT/capture-small"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
   printf '{"result":{"pane":{"scroll":{"viewport_rows":40}}}}\n' > "$resp/1.out"
   printf 'visible line one\nvisible line two\nvisible line three\n' > "$resp/3.out"
@@ -4249,8 +4267,8 @@ test_capture_falls_back_to_visible_after_empty_small_recent_read() {
   out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" \
     bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_capture default:w1:p2 2' "$ROOT" )
   [ "$out" = $'visible line two\nvisible line three' ] || fail "an empty bounded recent read should fall back to visible and trim to the caller's bound, got '$out'"
-  assert_contains "$(cat "$log")" "HERDR_SESSION=default"$'\x1f''pane'$'\x1f''read'$'\x1f''w1:p2'$'\x1f''--source'$'\x1f''recent'$'\x1f''--lines'$'\x1f''2' \
-    "capture did not first try the bounded passive recent read"
+  assert_contains "$(cat "$log")" "HERDR_SESSION=default"$'\x1f''pane'$'\x1f''read'$'\x1f''w1:p2'$'\x1f''--source'$'\x1f''recent'$'\x1f''--lines'$'\x1f''40' \
+    "capture did not first try the viewport-bounded passive recent read"
   assert_contains "$(cat "$log")" "HERDR_SESSION=default"$'\x1f''pane'$'\x1f''read'$'\x1f''w1:p2'$'\x1f''--source'$'\x1f''visible' \
     "capture did not fall back to the passive visible read after an empty bounded recent read"
   pass "fm_backend_herdr_capture: falls back to visible after an empty bounded recent read"
@@ -6808,6 +6826,7 @@ test_list_live_scoped_to_this_homes_workspace_only
 test_parse_target
 test_normalize_key
 test_capture_caps_recent_read_to_viewport_rows
+test_capture_small_bound_reads_full_viewport_then_trims
 test_capture_falls_back_to_visible_after_empty_small_recent_read
 test_capture_falls_back_when_viewport_unavailable
 test_capture_preserves_pane_read_failure

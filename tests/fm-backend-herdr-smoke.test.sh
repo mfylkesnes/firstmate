@@ -296,6 +296,28 @@ case "$out" in
 esac
 pass "real herdr: send_literal + send_key Enter submit as two separate steps (verified: send-text does NOT auto-submit)"
 
+# --- capture keeps output at the top of a short screen ----------------------
+# Herdr 0.7.4 answers a recent read below the viewport height with the bottom
+# screen rows, so a capture bound one row short of the viewport must still
+# return the top row. The marker is assembled by printf so the typed command
+# line never contains it.
+
+fm_backend_herdr_send_text_line "$TARGET" "printf '\\033[H\\033[2J'; printf 'capture-%s-row\\n' top" \
+  || fail "send_text_line failed for the top-row capture setup"
+ROWS=$(fm_backend_herdr_viewport_rows "$SESSION" "$PANE_ID") || fail "could not read the pane's viewport rows"
+[ "$ROWS" -gt 2 ] || fail "the pane viewport is too short for the top-row capture check: $ROWS rows"
+out=
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  sleep 0.3
+  out=$(fm_backend_herdr_capture "$TARGET" "$((ROWS - 1))") || fail "capture failed after the top-row setup"
+  case "$out" in *capture-top-row*) break ;; esac
+done
+case "$out" in
+  *capture-top-row*) : ;;
+  *) fail "real herdr: a capture bounded below the viewport dropped the screen's top row"$'\n'"$out" ;;
+esac
+pass "real herdr: a capture bounded below the viewport keeps output on the screen's top row"
+
 # --- current_path -------------------------------------------------------------
 
 fm_backend_herdr_send_text_line "$TARGET" "cd /tmp"
